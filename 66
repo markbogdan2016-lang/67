@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Сапсан 670K">
+<title>Сапсан 670 000 км/ч — Neon Stunt</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #090414; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff; touch-action: manipulation;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  .hud-top {
+    position: fixed; top: env(safe-area-inset-top, 10px); left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    z-index: 10; pointer-events: none;
+  }
+  .hud-pill {
+    background: rgba(18, 9, 36, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(180, 90, 255, 0.45); border-radius: 14px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 0 15px rgba(155, 48, 255, 0.25); pointer-events: auto;
+  }
+  .stat-val { font-weight: 800; font-size: 14px; color: #00f3ff; text-shadow: 0 0 8px rgba(0,243,255,0.6); }
+  .coin-val { color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+  .combo-val { color: #ff2a85; text-shadow: 0 0 8px rgba(255,42,133,0.6); }
+
+  .menu-btns { display: flex; gap: 6px; pointer-events: auto; }
+  .icon-btn {
+    background: rgba(25, 12, 48, 0.85); border: 1px solid #b45aff; color: #fff;
+    border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: 0.15s; box-shadow: 0 0 10px rgba(180,90,255,0.3);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.active { background: #9b30ff; border-color: #00f3ff; }
+
+  /* Speed Slider */
+  .speed-bar {
+    position: fixed; top: calc(env(safe-area-inset-top, 10px) + 48px); left: 10px;
+    background: rgba(18, 9, 36, 0.75); backdrop-filter: blur(8px);
+    border: 1px solid rgba(0, 243, 255, 0.35); border-radius: 12px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 8px; z-index: 10;
+  }
+  .speed-bar input[type=range] { width: 110px; accent-color: #00f3ff; }
+
+  /* Side Drawer */
+  .drawer {
+    position: fixed; top: calc(env(safe-area-inset-top, 10px) + 48px); right: 10px;
+    width: min(320px, calc(100vw - 20px)); max-height: 62vh; overflow-y: auto;
+    background: rgba(14, 7, 28, 0.92); backdrop-filter: blur(14px);
+    border: 1px solid #b45aff; border-radius: 16px; padding: 14px;
+    z-index: 20; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  }
+  .drawer.open { display: block; }
+  .drawer h3 { font-size: 15px; color: #00f3ff; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .card {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(180,90,255,0.3);
+    border-radius: 10px; padding: 8px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .card.selected { border-color: #00f3ff; background: rgba(0,243,255,0.15); }
+  .card.locked { opacity: 0.65; border-color: #ff2a85; }
+  .card button {
+    margin-top: 5px; width: 100%; padding: 4px; border: none; border-radius: 6px;
+    font-weight: 700; font-size: 11px; cursor: pointer; background: #9b30ff; color: #fff;
+  }
+  .card button:disabled { background: #3a2a4d; color: #888; cursor: not-allowed; }
+
+  /* Bottom Controls */
+  .controls {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom, 10px) + 8px);
+    left: 10px; right: 10px; display: flex; justify-content: center; gap: 8px;
+    flex-wrap: wrap; z-index: 10;
+  }
+  .stunt-btn {
+    background: linear-gradient(135deg, rgba(155,48,255,0.85), rgba(75,0,130,0.9));
+    border: 1px solid #00f3ff; color: #fff; border-radius: 14px;
+    padding: 11px 14px; font-size: 13px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 0 15px rgba(0,243,255,0.25); transition: 0.1s; min-width: 82px;
+  }
+  .stunt-btn:active { transform: scale(0.93); }
+  .stunt-btn:disabled { opacity: 0.45; border-color: #555; box-shadow: none; }
+  .nitro-btn {
+    background: linear-gradient(135deg, #ff2a85, #ff7b00); border-color: #ffd700;
+  }
+  .toast {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.8); border: 1px solid #00f3ff; color: #00f3ff;
+    padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 15px;
+    pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 30;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="hud-top">
+  <div class="hud-pill">
+    <span>⚡ <span id="spdTxt" class="stat-val">670 000</span> км/ч</span>
+    <span>🪙 <span id="coinTxt" class="stat-val coin-val">0</span></span>
+    <span>🔥 <span id="comboTxt" class="stat-val combo-val">x1</span></span>
+  </div>
+  <div class="menu-btns">
+    <button class="icon-btn" onclick="toggleTab('trains')">🚄 Поезда</button>
+    <button class="icon-btn" onclick="toggleTab('dog')">🐶 Пёс</button>
+    <button class="icon-btn" onclick="toggleTab('world')">🌌 Мир</button>
+    <button class="icon-btn" id="musicBtn" onclick="toggleMusic()">🎵</button>
+    <button class="icon-btn" onclick="takePhoto()">📸</button>
+  </div>
+</div>
+
+<div class="speed-bar">
+  <span style="font-size:12px;">Скорость:</span>
+  <input type="range" id="speedSlider" min="50000" max="670000" step="10000" value="670000">
+</div>
+
+<div id="drawer" class="drawer"></div>
+<div id="toast" class="toast"></div>
+
+<div class="controls">
+  <button class="stunt-btn" id="btnWheelie" onclick="triggerStunt('wheelie')">🔥 Стант</button>
+  <button class="stunt-btn" id="btnBackflip" onclick="triggerStunt('backflip')">🔄 Сальто</button>
+  <button class="stunt-btn" id="btnBarrel" onclick="triggerStunt('barrel')">🌀 Бочка</button>
+  <button class="stunt-btn" id="btnDrift" onclick="triggerStunt('drift')">⚡ Дрифт</button>
+  <button class="stunt-btn nitro-btn" id="btnNitro" onclick="triggerNitro()">🚀 НИТРО</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+});
+
+// --- STATE ---
+const state = {
+  coins: 150,
+  combo: 1,
+  baseSpeed: 670000,
+  nitroTimer: 0,
+  stunt: null, // { type, progress, duration }
+  trainId: 'sapsan',
+  unlockedTrains: ['sapsan'],
+  trainDeco: 'neon',
+  dogBreed: 'pug',
+  dogCloth: 'hoodie',
+  dogHat: 'helmet',
+  bgTheme: 'purple_city',
+  weather: 'stars',
+  shake: 0,
+  shield: 0,
+  magnet: 0,
+  activeTab: null
+};
+
+const TRAINS = [
+  { id: 'sapsan', name: 'Сапсан ЭР-670', price: 0, c1: '#e6e9f0', c2: '#ff2a85', glow: '#00f3ff' },
+  { id: 'cyber', name: 'Кибер-Фантом', price: 800, c1: '#1b1035', c2: '#00f3ff', glow: '#b45aff' },
+  { id: 'gold', name: 'Золотой Император', price: 2200, c1: '#ffd700', c2: '#ff5500', glow: '#ffd700' },
+  { id: 'hyper', name: 'Гиперлуп X-99', price: 4500, c1: '#0a0a12', c2: '#39ff14', glow: '#39ff14' }
+];
+
+const TRAIN_DECOS = [
+  { id: 'none', name: 'Без обвеса' },
+  { id: 'neon', name: 'Неон-турбины' },
+  { id: 'spoiler', name: 'Гипер-спойлер' },
+  { id: 'plasma', name: 'Плазма-щит' }
+];
+
+const BREEDS = [
+  { id: 'pug', name: 'Мопс', body: '#d8b48a', mask: '#2b211a' },
+  { id: 'corgi', name: 'Корги', body: '#f08a30', mask: '#ffffff' },
+  { id: 'husky', name: 'Хаски', body: '#4a5568', mask: '#edf2f7' },
+  { id: 'doberman', name: 'Доберман', body: '#1a1a24', mask: '#c06c30' }
+];
+
+const CLOTHES = [
+  { id: 'none', name: 'Без одежды' },
+  { id: 'hoodie', name: 'Неон-худи' },
+  { id: 'cape', name: 'Плащ героя' },
+  { id: 'suit', name: 'Скафандр' }
+];
+
+const HATS = [
+  { id: 'none', name: 'Без шапки' },
+  { id: 'helmet', name: 'Шлем космонавта' },
+  { id: 'crown', name: 'Корона' },
+  { id: 'cap', name: 'Кибер-кепка' }
+];
+
+const BACKGROUNDS = [
+  { id: 'purple_city', name: 'Фиолетовый город' },
+  { id: 'space', name: 'Открытый космос' },
+  { id: 'cyber_tunnel', name: 'Кибер-туннель' }
+];
+
+const WEATHERS = [
+  { id: 'stars', name: 'Звездопад' },
+  { id: 'rain', name: 'Неоновый дождь' },
+  { id: 'lightning', name: 'Молнии' }
+];
+
+// --- ENTITIES ---
+let buildings = [];
+let particles = [];
+let trackItems = []; // coins, obstacles, powerups
+let weatherDrops = [];
+let lastTime = performance.now();
+let spawnTimer = 0;
+let coinTick = 0;
+
+for (let i = 0; i < 16; i++) {
+  buildings.push({ x: i * 110, w: 70 + Math.random() * 50, h: 120 + Math.random() * 200 });
+}
+for (let i = 0; i < 60; i++) {
+  weatherDrops.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 20 });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.style.opacity = '0', 1400);
+}
+
+// --- SPEED & STUNTS (NO SPAM QUEUE) ---
+const speedSlider = document.getElementById('speedSlider');
+speedSlider.addEventListener('input', (e) => {
+  state.baseSpeed = Number(e.target.value);
+});
+
+function setStuntButtonsDisabled(disabled) {
+  ['btnWheelie', 'btnBackflip', 'btnBarrel', 'btnDrift'].forEach(id => {
+    document.getElementById(id).disabled = disabled;
+  });
+}
+
+function triggerStunt(type) {
+  if (state.stunt !== null) return; // строго 1 трюк за раз, без очереди
+  const durations = { wheelie: 1.0, backflip: 0.95, barrel: 0.9, drift: 0.85 };
+  state.stunt = { type, progress: 0, duration: durations[type] };
+  setStuntButtonsDisabled(true);
