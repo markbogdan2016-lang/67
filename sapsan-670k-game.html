@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Сапсан 670K">
+<title>Сапсан 670 000 км/ч — Neon Stunt</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #090414; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff; touch-action: manipulation;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  .hud-top {
+    position: fixed; top: env(safe-area-inset-top, 10px); left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    z-index: 10; pointer-events: none;
+  }
+  .hud-pill {
+    background: rgba(18, 9, 36, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(180, 90, 255, 0.45); border-radius: 14px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 0 15px rgba(155, 48, 255, 0.25); pointer-events: auto;
+  }
+  .stat-val { font-weight: 800; font-size: 14px; color: #00f3ff; text-shadow: 0 0 8px rgba(0,243,255,0.6); }
+  .coin-val { color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+  .combo-val { color: #ff2a85; text-shadow: 0 0 8px rgba(255,42,133,0.6); }
+
+  .menu-btns { display: flex; gap: 6px; pointer-events: auto; }
+  .icon-btn {
+    background: rgba(25, 12, 48, 0.85); border: 1px solid #b45aff; color: #fff;
+    border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: 0.15s; box-shadow: 0 0 10px rgba(180,90,255,0.3);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.active { background: #9b30ff; border-color: #00f3ff; }
+
+  /* Speed Slider */
+  .speed-bar {
+    position: fixed; top: calc(env(safe-area-inset-top, 10px) + 48px); left: 10px;
+    background: rgba(18, 9, 36, 0.75); backdrop-filter: blur(8px);
+    border: 1px solid rgba(0, 243, 255, 0.35); border-radius: 12px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 8px; z-index: 10;
+  }
+  .speed-bar input[type=range] { width: 110px; accent-color: #00f3ff; }
+
+  /* Side Drawer */
+  .drawer {
+    position: fixed; top: calc(env(safe-area-inset-top, 10px) + 48px); right: 10px;
+    width: min(320px, calc(100vw - 20px)); max-height: 62vh; overflow-y: auto;
+    background: rgba(14, 7, 28, 0.92); backdrop-filter: blur(14px);
+    border: 1px solid #b45aff; border-radius: 16px; padding: 14px;
+    z-index: 20; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  }
+  .drawer.open { display: block; }
+  .drawer h3 { font-size: 15px; color: #00f3ff; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .card {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(180,90,255,0.3);
+    border-radius: 10px; padding: 8px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .card.selected { border-color: #00f3ff; background: rgba(0,243,255,0.15); }
+  .card.locked { opacity: 0.65; border-color: #ff2a85; }
+  .card button {
+    margin-top: 5px; width: 100%; padding: 4px; border: none; border-radius: 6px;
+    font-weight: 700; font-size: 11px; cursor: pointer; background: #9b30ff; color: #fff;
+  }
+  .card button:disabled { background: #3a2a4d; color: #888; cursor: not-allowed; }
+
+  /* Bottom Controls */
+  .controls {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom, 10px) + 8px);
+    left: 10px; right: 10px; display: flex; justify-content: center; gap: 8px;
+    flex-wrap: wrap; z-index: 10;
+  }
+  .stunt-btn {
+    background: linear-gradient(135deg, rgba(155,48,255,0.85), rgba(75,0,130,0.9));
+    border: 1px solid #00f3ff; color: #fff; border-radius: 14px;
+    padding: 11px 14px; font-size: 13px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 0 15px rgba(0,243,255,0.25); transition: 0.1s; min-width: 82px;
+  }
+  .stunt-btn:active { transform: scale(0.93); }
+  .stunt-btn:disabled { opacity: 0.45; border-color: #555; box-shadow: none; }
+  .nitro-btn {
+    background: linear-gradient(135deg, #ff2a85, #ff7b00); border-color: #ffd700;
+  }
+  .toast {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.8); border: 1px solid #00f3ff; color: #00f3ff;
+    padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 15px;
+    pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 30;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="hud-top">
+  <div class="hud-pill">
+    <span>⚡ <span id="spdTxt" class="stat-val">670 000</span> км/ч</span>
+    <span>🪙 <span id="coinTxt" class="stat-val coin-val">0</span></span>
+    <span>🔥 <span id="comboTxt" class="stat-val combo-val">x1</span></span>
+  </div>
+  <div class="menu-btns">
+    <button class="icon-btn" onclick="toggleTab('trains')">🚄 Поезда</button>
+    <button class="icon-btn" onclick="toggleTab('dog')">🐶 Пёс</button>
+    <button class="icon-btn" onclick="toggleTab('world')">🌌 Мир</button>
+    <button class="icon-btn" id="musicBtn" onclick="toggleMusic()">🎵</button>
+    <button class="icon-btn" onclick="takePhoto()">📸</button>
+  </div>
+</div>
+
+<div class="speed-bar">
+  <span style="font-size:12px;">Скорость:</span>
+  <input type="range" id="speedSlider" min="50000" max="670000" step="10000" value="670000">
+</div>
+
+<div id="drawer" class="drawer"></div>
+<div id="toast" class="toast"></div>
+
+<div class="controls">
+  <button class="stunt-btn" id="btnWheelie" onclick="triggerStunt('wheelie')">🔥 Стант</button>
+  <button class="stunt-btn" id="btnBackflip" onclick="triggerStunt('backflip')">🔄 Сальто</button>
+  <button class="stunt-btn" id="btnBarrel" onclick="triggerStunt('barrel')">🌀 Бочка</button>
+  <button class="stunt-btn" id="btnDrift" onclick="triggerStunt('drift')">⚡ Дрифт</button>
+  <button class="stunt-btn nitro-btn" id="btnNitro" onclick="triggerNitro()">🚀 НИТРО</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+});
+
+// --- STATE ---
+const state = {
+  coins: 150,
+  combo: 1,
+  baseSpeed: 670000,
+  nitroTimer: 0,
+  stunt: null,
+  trainId: 'sapsan',
+  unlockedTrains: ['sapsan'],
+  trainDeco: 'neon',
+  dogBreed: 'pug',
+  dogCloth: 'hoodie',
+  dogHat: 'helmet',
+  bgTheme: 'purple_city',
+  weather: 'stars',
+  shake: 0,
+  shield: 0,
+  magnet: 0,
+  activeTab: null
+};
+
+const TRAINS = [
+  { id: 'sapsan', name: 'Сапсан ЭР-670', price: 0, c1: '#e6e9f0', c2: '#ff2a85', glow: '#00f3ff' },
+  { id: 'cyber', name: 'Кибер-Фантом', price: 800, c1: '#1b1035', c2: '#00f3ff', glow: '#b45aff' },
+  { id: 'gold', name: 'Золотой Император', price: 2200, c1: '#ffd700', c2: '#ff5500', glow: '#ffd700' },
+  { id: 'hyper', name: 'Гиперлуп X-99', price: 4500, c1: '#0a0a12', c2: '#39ff14', glow: '#39ff14' }
+];
+
+const TRAIN_DECOS = [
+  { id: 'none', name: 'Без обвеса' },
+  { id: 'neon', name: 'Неон-турбины' },
+  { id: 'spoiler', name: 'Гипер-спойлер' },
+  { id: 'plasma', name: 'Плазма-щит' }
+];
+
+const BREEDS = [
+  { id: 'pug', name: 'Мопс', body: '#d8b48a', mask: '#2b211a' },
+  { id: 'corgi', name: 'Корги', body: '#f08a30', mask: '#ffffff' },
+  { id: 'husky', name: 'Хаски', body: '#4a5568', mask: '#edf2f7' },
+  { id: 'doberman', name: 'Доберман', body: '#1a1a24', mask: '#c06c30' }
+];
+
+const CLOTHES = [
+  { id: 'none', name: 'Без одежды' },
+  { id: 'hoodie', name: 'Неон-худи' },
+  { id: 'cape', name: 'Плащ героя' },
+  { id: 'suit', name: 'Скафандр' }
+];
+
+const HATS = [
+  { id: 'none', name: 'Без шапки' },
+  { id: 'helmet', name: 'Шлем космонавта' },
+  { id: 'crown', name: 'Корона' },
+  { id: 'cap', name: 'Кибер-кепка' }
+];
+
+const BACKGROUNDS = [
+  { id: 'purple_city', name: 'Фиолетовый город' },
+  { id: 'space', name: 'Открытый космос' },
+  { id: 'cyber_tunnel', name: 'Кибер-туннель' }
+];
+
+const WEATHERS = [
+  { id: 'stars', name: 'Звездопад' },
+  { id: 'rain', name: 'Неоновый дождь' },
+  { id: 'lightning', name: 'Молнии' }
+];
+
+// --- ENTITIES ---
+let buildings = [];
+let particles = [];
+let trackItems = [];
+let weatherDrops = [];
+let lastTime = performance.now();
+let spawnTimer = 0;
+let coinTick = 0;
+
+for (let i = 0; i < 16; i++) {
+  buildings.push({ x: i * 110, w: 70 + Math.random() * 50, h: 120 + Math.random() * 200 });
+}
+for (let i = 0; i < 60; i++) {
+  weatherDrops.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 20 });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.style.opacity = '0', 1400);
+}
+
+// --- SPEED & STUNTS (NO SPAM QUEUE) ---
+const speedSlider = document.getElementById('speedSlider');
+speedSlider.addEventListener('input', (e) => {
+  state.baseSpeed = Number(e.target.value);
+});
+
+function setStuntButtonsDisabled(disabled) {
+  ['btnWheelie', 'btnBackflip', 'btnBarrel', 'btnDrift'].forEach(id => {
+    document.getElementById(id).disabled = disabled;
+  });
+}
+
+function triggerStunt(type) {
+  if (state.stunt !== null) return;
+  const durations = { wheelie: 1.0, backflip: 0.95, barrel: 0.9, drift: 0.85 };
+  state.stunt = { type, progress: 0, duration: durations[type] };
+  setStuntButtonsDisabled(true);
+  playTone(520, 0.12);
+}
+
+function triggerNitro() {
+  if (state.nitroTimer > 0) return;
+  state.nitroTimer = 2.5;
+  state.shake = 12;
+  playTone(180, 0.35, 'sawtooth');
+  showToast('🚀 ГИПЕР-НИТРО!');
+}
+
+// --- UI DRAWER ---
+function toggleTab(tab) {
+  const d = document.getElementById('drawer');
+  if (state.activeTab === tab && d.classList.contains('open')) {
+    d.classList.remove('open');
+    state.activeTab = null;
+    return;
+  }
+  state.activeTab = tab;
+  d.classList.add('open');
+  renderDrawer();
+}
+
+function renderDrawer() {
+  const d = document.getElementById('drawer');
+  if (!state.activeTab) return;
+
+  if (state.activeTab === 'trains') {
+    let html = '<h3>🚄 Магазин поездов</h3><div class="grid">';
+    TRAINS.forEach(tr => {
+      const unlocked = state.unlockedTrains.includes(tr.id);
+      const selected = state.trainId === tr.id;
+      const canBuy = state.coins >= tr.price;
+      html += `<div class="card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}">
+        <div><b>${tr.name}</b></div>
+        <div style="color:#ffd700;margin-top:3px;">${unlocked ? 'Открыто' : tr.price + ' 🪙'}</div>
+        ${unlocked
+          ? `<button onclick="selectTrain('${tr.id}')">${selected ? 'Выбран' : 'Выбрать'}</button>`
+          : `<button ${!canBuy ? 'disabled' : ''} onclick="buyTrain('${tr.id}')">${canBuy ? 'Купить' : 'Мало монет'}</button>`
+        }
+      </div>`;
+    });
+    html += '</div><h3>⚙️ Обвес поезда</h3><div class="grid">';
+    TRAIN_DECOS.forEach(dc => {
+      html += `<div class="card ${state.trainDeco === dc.id ? 'selected' : ''}" onclick="state.trainDeco='${dc.id}';renderDrawer()">${dc.name}</div>`;
+    });
+    html += '</div>';
+    d.innerHTML = html;
+  }
+
+  if (state.activeTab === 'dog') {
+    let html = '<h3>🐶 Порода собаки</h3><div class="grid">';
+    BREEDS.forEach(b => {
+      html += `<div class="card ${state.dogBreed === b.id ? 'selected' : ''}" onclick="state.dogBreed='${b.id}';renderDrawer()">${b.name}</div>`;
+    });
+    html += '</div><h3>👕 Одежда</h3><div class="grid">';
+    CLOTHES.forEach(c => {
+      html += `<div class="card ${state.dogCloth === c.id ? 'selected' : ''}" onclick="state.dogCloth='${c.id}';renderDrawer()">${c.name}</div>`;
+    });
+    html += '</div><h3>🎩 Головной убор</h3><div class="grid">';
+    HATS.forEach(h => {
+      html += `<div class="card ${state.dogHat === h.id ? 'selected' : ''}" onclick="state.dogHat='${h.id}';renderDrawer()">${h.name}</div>`;
+    });
+    html += '</div>';
+    d.innerHTML = html;
+  }
+
+  if (state.activeTab === 'world') {
+    let html = '<h3>🌌 Локация (Фон)</h3><div class="grid">';
+    BACKGROUNDS.forEach(bg => {
+      html += `<div class="card ${state.bgTheme === bg.id ? 'selected' : ''}" onclick="state.bgTheme='${bg.id}';renderDrawer()">${bg.name}</div>`;
+    });
+    html += '</div><h3>⛈ Погода</h3><div class="grid">';
+    WEATHERS.forEach(w => {
+      html += `<div class="card ${state.weather === w.id ? 'selected' : ''}" onclick="state.weather='${w.id}';renderDrawer()">${w.name}</div>`;
+    });
+    html += '</div>';
+    d.innerHTML = html;
+  }
+}
+
+function buyTrain(id) {
+  const tr = TRAINS.find(t => t.id === id);
+  if (!tr || state.unlockedTrains.includes(id)) return;
+  if (state.coins < tr.price) {
+    showToast('❌ Недостаточно монет!');
+    return;
+  }
+  state.coins -= tr.price;
+  state.unlockedTrains.push(id);
+  state.trainId = id;
+  playTone(740, 0.2);
+  showToast(`✅ Куплен: ${tr.name}`);
+  renderDrawer();
+}
+
+function selectTrain(id) {
+  if (!state.unlockedTrains.includes(id)) return;
+  state.trainId = id;
+  renderDrawer();
+}
+
+// --- SYNTHWAVE AUDIO ---
+let audioCtx = null, musicOn = false, musicTimer = null;
+function playTone(freq, dur = 0.15, type = 'triangle') {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function toggleMusic() {
+  musicOn = !musicOn;
+  document.getElementById('musicBtn').classList.toggle('active', musicOn);
+  if (musicOn) {
+    const notes = [110, 110, 130.8, 146.8, 164.8, 146.8, 130.8, 98];
+    let step = 0;
+    musicTimer = setInterval(() => {
+      playTone(notes[step % notes.length], 0.18, 'sawtooth');
+      step++;
+    }, 220);
+  } else {
+    clearInterval(musicTimer);
+  }
+}
+
+// --- PHOTO MODE ---
+function takePhoto() {
+  const link = document.createElement('a');
+  link.download = `sapsan-670k-${Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('📸 Скриншот сохранён!');
+}
+
+// --- SPAWN & PARTICLES ---
+function addParticle(x, y, vx, vy, color, size) {
+  if (particles.length > 90) particles.shift();
+  particles.push({ x, y, vx, vy, color, size, life: 1 });
+}
+
+// --- MAIN LOOP (WITH DELTA-TIME CLAMP) ---
+function update(now) {
+  const rawDt = (now - lastTime) / 1000;
+  lastTime = now;
+  const dt = Math.min(rawDt, 0.05);
+
+  const currentSpeed = state.baseSpeed * (state.nitroTimer > 0 ? 1.45 : 1);
+  const speedRatio = currentSpeed / 670000;
+  const slowMo = state.stunt ? 0.55 : 1;
+  const worldPxPerSec = (350 + speedRatio * 1400) * slowMo;
+
+  if (state.nitroTimer > 0) state.nitroTimer = Math.max(0, state.nitroTimer - dt);
+  if (state.shield > 0) state.shield = Math.max(0, state.shield - dt);
+  if (state.magnet > 0) state.magnet = Math.max(0, state.magnet - dt);
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 25);
+
+  coinTick += dt * speedRatio;
+  if (coinTick >= 1.8) {
+    coinTick = 0;
+    state.coins += 1;
+  }
+
+  if (state.stunt) {
+    state.stunt.progress += dt / state.stunt.duration;
+    if (state.stunt.progress >= 1) {
+      const reward = Math.max(1, Math.round((2 + speedRatio * 4) * state.combo));
+      state.coins += reward;
+      state.combo = Math.min(10, state.combo + 1);
+      state.stunt = null;
+      setStuntButtonsDisabled(false);
+      showToast(`+${reward} 🪙 (Комбо x${state.combo})`);
+    }
+  }
+
+  buildings.forEach(b => {
+    b.x -= worldPxPerSec * 0.35 * dt;
+    if (b.x + b.w < 0) {
+      b.x = W + Math.random() * 60;
+      b.h = 120 + Math.random() * 200;
+    }
+  });
+
+  weatherDrops.forEach(p => {
+    p.x -= worldPxPerSec * 0.9 * dt;
+    p.y += (state.weather === 'rain' ? 500 : 80) * dt;
+    if (p.x < 0) p.x = W;
+    if (p.y > H) p.y = 0;
+  });
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0 && trackItems.length < 8) {
+    spawnTimer = Math.max(0.65, 1.5 - speedRatio * 0.6);
+    const r = Math.random();
+    const type = r < 0.45 ? 'coin' : (r < 0.82 ? 'obstacle' : (Math.random() < 0.5 ? 'shield' : 'magnet'));
+    const yOffset = type === 'obstacle' ? 0 : -45 - Math.random() * 55;
+    trackItems.push({ x: W + 50, yOffset, type });
+  }
+
+  const trainX = W * 0.28;
+  const railY = H * 0.76;
+
+  for (let i = trackItems.length - 1; i >= 0; i--) {
+    const it = trackItems[i];
+    it.x -= worldPxPerSec * dt;
+
+    if (it.type === 'coin' && state.magnet > 0 && Math.abs(it.x - trainX) < 280) {
+      it.x += (trainX - it.x) * 6 * dt;
+      it.yOffset += (-40 - it.yOffset) * 6 * dt;
+    }
+
+    if (Math.abs(it.x - (trainX + 60)) < 55) {
+      if (it.type === 'coin') {
+        state.coins += 2;
+        playTone(880, 0.08);
+        trackItems.splice(i, 1);
+        continue;
+      } else if (it.type === 'shield') {
+        state.shield = 6;
+        showToast('🛡 Энерго-щит!');
+        trackItems.splice(i, 1);
+        continue;
+      } else if (it.type === 'magnet') {
+        state.magnet = 7;
+        showToast('🧲 Магнит монет!');
+        trackItems.splice(i, 1);
+        continue;
+      } else if (it.type === 'obstacle') {
+        if (state.stunt) {
+          state.coins += 3;
+          trackItems.splice(i, 1);
+          continue;
+        } else if (state.shield > 0) {
+          state.shield = 0;
+          state.shake = 10;
+          trackItems.splice(i, 1);
+          showToast('🛡 Щит спас от удара!');
+          continue;
+        } else {
+          state.combo = 1;
+          state.shake = 14;
+          playTone(110, 0.25, 'sawtooth');
+          trackItems.splice(i, 1);
+          showToast('💥 Удар! Комбо сброшено');
+          continue;
+        }
+      }
+    }
+
+    if (it.x < -80) trackItems.splice(i, 1);
+  }
+
+  if (Math.random() < 0.75) {
+    const tr = TRAINS.find(t => t.id === state.trainId);
+    addParticle(trainX - 80, railY - 12, -250 - Math.random() * 200, (Math.random() - 0.5) * 60,
+      state.nitroTimer > 0 ? '#ff7b00' : tr.glow, state.nitroTimer > 0 ? 6 : 3.5);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt * 2.2;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  document.getElementById('spdTxt').textContent = Math.round(currentSpeed).toLocaleString('ru-RU');
+  document.getElementById('coinTxt').textContent = state.coins;
+  document.getElementById('comboTxt').textContent = 'x' + state.combo;
+
+  draw(railY, trainX, speedRatio);
+  requestAnimationFrame(update);
+}
+
+// --- RENDER ---
+function draw(railY, trainX, speedRatio) {
+  ctx.save();
+  if (state.shake > 0) {
+    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  if (state.bgTheme === 'purple_city') {
+    grad.addColorStop(0, '#090314'); grad.addColorStop(0.6, '#1f093d'); grad.addColorStop(1, '#3b0d66');
+  } else if (state.bgTheme === 'space') {
+    grad.addColorStop(0, '#020208'); grad.addColorStop(1, '#0d1033');
+  } else {
+    grad.addColorStop(0, '#05141c'); grad.addColorStop(0.5, '#0b2b3c'); grad.addColorStop(1, '#120826');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = state.bgTheme === 'space' ? '#00f3ff' : '#d980fa';
+  ctx.shadowBlur = 35; ctx.shadowColor = ctx.fillStyle;
+  ctx.beginPath(); ctx.arc(W * 0.8, H * 0.22, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  if (state.bgTheme === 'purple_city') {
+    buildings.forEach(b => {
+      ctx.fillStyle = '#120624';
+      ctx.fillRect(b.x, railY - b.h, b.w, b.h);
+      ctx.strokeStyle = 'rgba(180,90,255,0.35)';
+      ctx.strokeRect(b.x, railY - b.h, b.w, b.h);
+    });
+  } else if (state.bgTheme === 'cyber_tunnel') {
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.22)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += 90) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - 60, railY); ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = state.weather === 'rain' ? '#00f3ff' : '#ffffff';
+  ctx.lineWidth = 1.5;
+  weatherDrops.forEach(p => {
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - (state.weather === 'rain' ? 12 : 25 * speedRatio), p.y + (state.weather === 'rain' ? p.l : 1));
+    ctx.stroke();
+  });
+  if (state.weather === 'lightning' && Math.random() < 0.015) {
+    ctx.fillStyle = 'rgba(220, 180, 255, 0.25)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  if (speedRatio > 0.5) {
+    ctx.strokeStyle = `rgba(0, 243, 255, ${speedRatio * 0.25})`;
+    for (let i = 0; i < 10; i++) {
+      const ly = (i * 73 + performance.now() * 0.2) % (railY - 20);
+      ctx.beginPath(); ctx.moveTo(W, ly); ctx.lineTo(W - 180 * speedRatio, ly); ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = '#180c2e';
+  ctx.fillRect(0, railY, W, H - railY);
+  ctx.strokeStyle = '#00f3ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, railY); ctx.lineTo(W, railY); ctx.stroke();
+
+  trackItems.forEach(it => {
+    const iy = railY + it.yOffset - 14;
+    if (it.type === 'coin') {
+      ctx.fillStyle = '#ffd700'; ctx.shadowBlur = 10; ctx.shadowColor = '#ffd700';
+      ctx.beginPath(); ctx.arc(it.x, iy, 10, 0, Math.PI * 2); ctx.fill();
+    } else if (it.type === 'obstacle') {
+      ctx.fillStyle = '#ff2a85'; ctx.shadowBlur = 12; ctx.shadowColor = '#ff2a85';
+      ctx.beginPath(); ctx.moveTo(it.x - 14, railY); ctx.lineTo(it.x, railY - 28); ctx.lineTo(it.x + 14, railY); ctx.fill();
+    } else {
+      ctx.fillStyle = it.type === 'shield' ? '#00f3ff' : '#b45aff';
+      ctx.beginPath(); ctx.arc(it.x, iy, 12, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  });
+
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // --- TRAIN + DOG TRANSFORM ---
+  const tr = TRAINS.find(t => t.id === state.trainId);
+  ctx.save();
+  let jumpY = 0, angle = 0, scaleY = 1;
+  if (state.stunt) {
+    const p = state.stunt.progress;
+    jumpY = -Math.sin(p * Math.PI) * 95;
+    if (state.stunt.type === 'wheelie') angle = -Math.sin(p * Math.PI) * 0.35;
+    if (state.stunt.type === 'backflip') angle = -p * Math.PI * 2;
+    if (state.stunt.type === 'barrel') scaleY = Math.cos(p * Math.PI * 2);
+    if (state.stunt.type === 'drift') angle = Math.sin(p * Math.PI * 2) * 0.2;
+  }
+
+  ctx.translate(trainX + 40, railY - 22 + jumpY);
+  ctx.rotate(angle);
+  ctx.scale(1, scaleY);
+
+  ctx.shadowBlur = 18; ctx.shadowColor = tr.glow;
+  ctx.fillStyle = tr.c1;
+  ctx.beginPath();
+  ctx.moveTo(-120, 18);
+  ctx.lineTo(-120, -24);
+  ctx.lineTo(65, -24);
+  ctx.quadraticCurveTo(135, -20, 155, 18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = tr.c2;
+  ctx.fillRect(-120, -4, 245, 7);
+
+  ctx.fillStyle = '#090414';
+  ctx.beginPath();
+  ctx.moveTo(65, -20); ctx.lineTo(115, -6); ctx.lineTo(65, -6); ctx.closePath(); ctx.fill();
+
+  if (state.trainDeco === 'spoiler') {
+    ctx.fillStyle = tr.c2;
+    ctx.beginPath(); ctx.moveTo(-115, -24); ctx.lineTo(-135, -45); ctx.lineTo(-95, -24); ctx.fill();
+  } else if (state.trainDeco === 'neon') {
+    ctx.strokeStyle = '#00f3ff'; ctx.lineWidth = 3;
+    ctx.strokeRect(-115, -20, 170, 32);
+  }
+
+  // --- DOG ON ROOF ---
+  const br = BREEDS.find(b => b.id === state.dogBreed);
+  const dx = 10, dy = -38;
+  ctx.shadowBlur = 0;
+
+  if (state.dogCloth === 'cape') {
+    ctx.fillStyle = '#ff2a85';
+    ctx.beginPath(); ctx.moveTo(dx - 8, dy + 4); ctx.lineTo(dx - 45, dy - 6 + Math.sin(performance.now() * 0.02) * 6); ctx.lineTo(dx - 38, dy + 14); ctx.fill();
+  }
+
+  ctx.fillStyle = state.dogCloth === 'suit' ? '#e2e8f0' : (state.dogCloth === 'hoodie' ? '#9b30ff' : br.body);
+  ctx.beginPath(); ctx.roundRect(dx - 16, dy - 2, 28, 16, 7); ctx.fill();
+
+  ctx.fillStyle = br.body;
+  ctx.beginPath(); ctx.arc(dx + 14, dy - 6, 12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = br.mask;
+  ctx.beginPath(); ctx.arc(dx + 20, dy - 4, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(dx + 16, dy - 9, 2.5, 0, Math.PI * 2); ctx.fill();
+
+  if (state.dogHat === 'crown') {
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath(); ctx.moveTo(dx + 6, dy - 16); ctx.lineTo(dx + 10, dy - 26); ctx.lineTo(dx + 14, dy - 18); ctx.lineTo(dx + 18, dy - 26); ctx.lineTo(dx + 22, dy - 16); ctx.fill();
+  } else if (state.dogHat === 'cap') {
+    ctx.fillStyle = '#00f3ff';
+    ctx.fillRect(dx + 6, dy - 18, 22, 5);
+  } else if (state.dogHat === 'helmet') {
+    ctx.strokeStyle = '#00f3ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(dx + 14, dy - 6, 16, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  if (state.shield > 0) {
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(15, -10, 145, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+requestAnimationFrame(update);
+</script>
+</body>
+</html>
